@@ -1,0 +1,13 @@
+# dsh-cc-use-provider 激活补丁
+# 为 DSH profile 挂载自定义多协议网关适配器（支持按模型指定协议、同步 cc-use /v1/models 元数据与内置 x-session-id 透传）
+- insert:
+    - id: llm-cc-use
+      name: 'dsh-cc-use-provider'
+      config:
+        providers: {}
+        sessionHeader:
+          enabled: true
+          headerName: 'x-session-id'
+          overwrite: false
+          scope: 'all'
+          providers: []

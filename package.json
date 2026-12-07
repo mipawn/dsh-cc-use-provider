@@ -1,0 +1,79 @@
+{
+  "name": "dsh-cc-use-provider",
+  "version": "0.1.0",
+  "description": "DeepSeek Harness (DSH) custom multi-protocol provider plugin for cc-use gateways: per-model wire protocol routing, cc-use /v1/models metadata discovery, native settings UI, and integrated session header injection.",
+  "license": "MIT",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "cc-use",
+    "llm-provider",
+    "multi-protocol",
+    "openai",
+    "anthropic",
+    "gemini",
+    "session-id"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mipawn/dsh-cc-use-provider.git"
+  },
+  "homepage": "https://github.com/mipawn/dsh-cc-use-provider#readme",
+  "bugs": {
+    "url": "https://github.com/mipawn/dsh-cc-use-provider/issues"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "^1.3.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.2",
+    "@deepseek-ai/dsh-attachment": ">=0.2.1-rc.2 <0.3.0-0",
+    "@deepseek-ai/dsh-credentials": ">=0.2.1-rc.2 <0.3.0-0",
+    "@deepseek-ai/dsh-launch-environment": ">=0.2.1-rc.2 <0.3.0-0",
+    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.2 <0.3.0-0",
+    "@deepseek-ai/dsh-llm-pi-ai": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/dsh-timeout": ">=0.2.1-rc.2 <0.3.0-0",
+    "@deepseek-ai/schemastery": "^3.18.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-api-gateway",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ],
+      "platform": "web"
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.2-rc.1": "compatible",
+        "0.2.2-rc.5": "compatible"
+      }
+    }
+  }
+}
