@@ -7,12 +7,30 @@ import vm from "node:vm";
 function loadClientModule() {
   const code = fs.readFileSync(path.resolve("lib/client.js"), "utf8");
   let loaded = null;
+  const states = [];
+  let hookIdx = 0;
   const reactStub = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
-    useState: (init) => [typeof init === "function" ? init() : init, () => {}],
+    useState: (init) => {
+      const idx = hookIdx++;
+      if (!(idx in states)) {
+        states[idx] = typeof init === "function" ? init() : init;
+      }
+      const setState = (next) => {
+        states[idx] = typeof next === "function" ? next(states[idx]) : next;
+      };
+      return [states[idx], setState];
+    },
     useEffect: () => {},
     useRef: (init) => ({ current: init }),
     useCallback: (fn) => fn,
+  };
+  const resetHooks = () => {
+    hookIdx = 0;
+  };
+  const resetAllHooks = () => {
+    states.length = 0;
+    hookIdx = 0;
   };
   const sandbox = {
     window: {
@@ -38,7 +56,28 @@ function loadClientModule() {
     Map,
   };
   vm.runInNewContext(code, sandbox, { filename: "lib/client.js" });
-  return loaded;
+  return { ...loaded, resetHooks, resetAllHooks };
+}
+
+function collectNodes(node, pred, out = []) {
+  if (node == null || typeof node === "boolean") return out;
+  if (Array.isArray(node)) {
+    for (const child of node) collectNodes(child, pred, out);
+    return out;
+  }
+  if (typeof node === "object") {
+    if (pred(node)) out.push(node);
+    collectNodes(node.children, pred, out);
+  }
+  return out;
+}
+
+function collectText(node) {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(collectText).join(" ");
+  if (typeof node === "object") return collectText(node.children);
+  return "";
 }
 
 test("lib/client.js validates provider IDs within plugin and model uniqueness within provider", () => {
@@ -174,4 +213,55 @@ test("client apply returns disposer from slots.inject and registers settings.sec
   assert.equal(registrations[0].meta.id, "cc-use-providers");
   assert.equal(registrations[0].meta.name, "settings.section");
   assert.equal(typeof returnedDisposer, "function");
+});
+
+test("SessionHeaderCard defaults to enabled + collapsed and expands on clicking advanced button", () => {
+  const { exports, resetHooks, resetAllHooks } = loadClientModule();
+  const { SessionHeaderCard } = exports;
+
+  const renderCard = (props) => {
+    resetHooks();
+    return SessionHeaderCard(props);
+  };
+
+  // 1. Default enabled & collapsed
+  resetAllHooks();
+  let tree = renderCard({ initial: {}, readOnly: false, onSave: async () => {} });
+  assert.equal(collectNodes(tree, (n) => n.type === "input" || n.type === "select").length, 0);
+  assert.equal(collectNodes(tree, (n) => n.type === "span" && String(n.props.className || "").includes("ccup_dotOk")).length, 1);
+  const summaryText = collectText(tree);
+  assert.ok(summaryText.includes("已开启"));
+  assert.ok(summaryText.includes("x-session-id"));
+  assert.ok(summaryText.includes("全部路由"));
+
+  const toggleBtn = collectNodes(tree, (n) => n.type === "button")[0];
+  assert.equal(toggleBtn.props["aria-expanded"], false);
+  assert.equal(collectText(toggleBtn).trim(), "高级设置");
+
+  // 2. Clicking toggle expands the editor fields
+  toggleBtn.props.onClick();
+  tree = renderCard({ initial: {}, readOnly: false, onSave: async () => {} });
+  const expandedBtn = collectNodes(tree, (n) => n.type === "button")[0];
+  assert.equal(expandedBtn.props["aria-expanded"], true);
+
+  const inputs = collectNodes(tree, (n) => n.type === "input");
+  const selects = collectNodes(tree, (n) => n.type === "select");
+  assert.equal(inputs.length, 3);
+  assert.equal(inputs[0].props.type, "checkbox");
+  assert.equal(inputs[0].props.checked, true);
+  assert.equal(inputs[1].props.value, "x-session-id");
+  assert.equal(inputs[2].props.type, "checkbox");
+  assert.equal(inputs[2].props.checked, false);
+  assert.equal(selects.length, 1);
+  assert.equal(selects[0].props.value, "all");
+
+  const buttonsText = collectNodes(tree, (n) => n.type === "button").map((b) => collectText(b).trim());
+  assert.ok(buttonsText.includes("取消"));
+  assert.ok(buttonsText.includes("保存会话头设置"));
+
+  // 3. Explicit disabled renders closed status indicator when collapsed
+  resetAllHooks();
+  const disabledTree = renderCard({ initial: { enabled: false }, readOnly: false, onSave: async () => {} });
+  assert.equal(collectNodes(disabledTree, (n) => n.type === "span" && String(n.props.className || "").includes("ccup_dotMissing")).length, 1);
+  assert.ok(collectText(disabledTree).includes("已关闭"));
 });
