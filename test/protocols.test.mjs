@@ -4,7 +4,6 @@ import {
   createMultiProtocolProvider,
   deriveKeyEnvName,
   normalizeBaseUrlForApi,
-  normalizeDiscoveryRoot,
   resolveReasoning,
   routeKeyOf,
   stripRoutePrefix,
@@ -27,9 +26,6 @@ test("normalizeBaseUrlForApi handles plain host and versioned endpoints for all 
   assert.equal(normalizeBaseUrlForApi("http://127.0.0.1:12345", "google-generative-ai"), "http://127.0.0.1:12345/v1beta");
   assert.equal(normalizeBaseUrlForApi("http://127.0.0.1:12345/v1", "google-generative-ai"), "http://127.0.0.1:12345/v1beta");
   assert.equal(normalizeBaseUrlForApi("http://127.0.0.1:12345/v1beta/models", "google-generative-ai"), "http://127.0.0.1:12345/v1beta");
-
-  assert.equal(normalizeDiscoveryRoot("http://127.0.0.1:12345/v1/models"), "http://127.0.0.1:12345");
-  assert.equal(normalizeDiscoveryRoot("http://127.0.0.1:12345/v1beta"), "http://127.0.0.1:12345");
 });
 
 test("resolveReasoning builds pi-ai thinkingLevelMap consistently", () => {
@@ -51,8 +47,8 @@ test("resolveReasoning builds pi-ai thinkingLevelMap consistently", () => {
 test("createMultiProtocolProvider dispatches each model to its own wire protocol", async () => {
   const calls = [];
   const makeFakeProtocol = (protoName) => () => ({
-    stream: (model, context, options) => ({ proto: protoName, mode: "stream", modelId: model.id, apiKey: options.apiKey }),
-    streamSimple: (model, context, options) => {
+    stream: (model, _context, options) => ({ proto: protoName, mode: "stream", modelId: model.id, apiKey: options.apiKey }),
+    streamSimple: (model) => {
       calls.push({ protoName, modelId: model.id, baseUrl: model.baseUrl });
       return { proto: protoName, mode: "streamSimple" };
     },
