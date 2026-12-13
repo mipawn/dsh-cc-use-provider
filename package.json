@@ -1,6 +1,6 @@
 {
   "name": "dsh-cc-use-provider",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "DeepSeek Harness (DSH) custom multi-protocol provider plugin for cc-use gateways: per-model wire protocol routing, cc-use /v1/models metadata discovery, native settings UI, and integrated session header injection.",
   "license": "MIT",
   "type": "module",
