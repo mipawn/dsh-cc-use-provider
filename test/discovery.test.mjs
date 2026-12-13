@@ -148,8 +148,9 @@ test("createDiscoverRouteHandler enforces session auth, same-authority Origin, c
     });
     assert.equal(unauthRes.status, 401);
 
-    // Missing Origin must be rejected (even with cookie + discover header)
-    const noOriginRes = await fetch(`http://127.0.0.1:${apiPort}`, {
+    // DSH Desktop's Electron bridge strips Origin and Sec-Fetch-Site when forwarding to loopback Host;
+    // absent Origin with valid cookie + loopback Host + discover header must succeed.
+    const desktopForwardedRes = await fetch(`http://127.0.0.1:${apiPort}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -158,7 +159,71 @@ test("createDiscoverRouteHandler enforces session auth, same-authority Origin, c
       },
       body: JSON.stringify({ baseURL: `http://127.0.0.1:${upPort}` }),
     });
-    assert.equal(noOriginRes.status, 403);
+    assert.equal(desktopForwardedRes.status, 200);
+    const desktopJson = await desktopForwardedRes.json();
+    assert.equal(desktopJson.ok, true);
+    assert.equal(desktopJson.models[0].id, "gemini-2.5-pro");
+
+    // Opaque "null" Origin must be rejected
+    const nullOriginRes = await fetch(`http://127.0.0.1:${apiPort}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "dsh=ok",
+        origin: "null",
+        [DISCOVER_HEADER]: "1",
+      },
+      body: JSON.stringify({ baseURL: `http://127.0.0.1:${upPort}` }),
+    });
+    assert.equal(nullOriginRes.status, 403);
+
+    // Explicit empty Origin header must be rejected (sent via node:http so undici does not drop it)
+    const emptyOriginStatus = await new Promise((resolve, reject) => {
+      const payload = JSON.stringify({ baseURL: `http://127.0.0.1:${upPort}` });
+      const req = http.request({
+        hostname: "127.0.0.1",
+        port: apiPort,
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "content-length": Buffer.byteLength(payload),
+          cookie: "dsh=ok",
+          origin: "",
+          [DISCOVER_HEADER]: "1",
+        },
+      }, (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode));
+      });
+      req.on("error", reject);
+      req.end(payload);
+    });
+    assert.equal(emptyOriginStatus, 403);
+
+    // Cross-site Sec-Fetch-Site must be rejected even when Origin is absent
+    const crossSiteRes = await fetch(`http://127.0.0.1:${apiPort}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "dsh=ok",
+        "sec-fetch-site": "cross-site",
+        [DISCOVER_HEADER]: "1",
+      },
+      body: JSON.stringify({ baseURL: `http://127.0.0.1:${upPort}` }),
+    });
+    assert.equal(crossSiteRes.status, 403);
+
+    // Missing discovery custom header must be rejected
+    const noDiscoverHeaderRes = await fetch(`http://127.0.0.1:${apiPort}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: "dsh=ok",
+        origin: `http://127.0.0.1:${apiPort}`,
+      },
+      body: JSON.stringify({ baseURL: `http://127.0.0.1:${upPort}` }),
+    });
+    assert.equal(noDiscoverHeaderRes.status, 403);
 
     // Wrong port Origin must be rejected (strict host+port match)
     const wrongPortOrigin = await fetch(`http://127.0.0.1:${apiPort}`, {
